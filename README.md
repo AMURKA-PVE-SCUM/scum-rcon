@@ -1,165 +1,170 @@
+<div align="center">
+
 # SCUM-RCON
 
-[![CI](https://github.com/scum-rcon/scum-rcon/actions/workflows/ci.yml/badge.svg)](https://github.com/scum-rcon/scum-rcon/actions/workflows/ci.yml)
-[![CodeQL](https://github.com/scum-rcon/scum-rcon/actions/workflows/codeql.yml/badge.svg)](https://github.com/scum-rcon/scum-rcon/actions/workflows/codeql.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![C++23](https://img.shields.io/badge/C%2B%2B-23-00599C.svg)](CMakeLists.txt)
+**Серверный плагин Valve Source RCON для выделенных серверов SCUM**  
+Работает на базе **UE4SS 4.0.0** (Unreal Engine 4.27 · Windows x64 · C++23)
 
-Серверный плагин **Valve Source RCON** для выделенных серверов SCUM, загружаемый через
-**UE4SS 4.0.0** на **Unreal Engine 4.27**. Написан на C++23 для Windows x64, с полной
-изоляцией работы SQLite от игрового потока.
+[![Release](https://img.shields.io/github/v/release/AMURKA-PVE-SCUM/scum-rcon?label=Релиз&color=blue)](https://github.com/AMURKA-PVE-SCUM/scum-rcon/releases/latest)
+[![Issues](https://img.shields.io/github/issues/AMURKA-PVE-SCUM/scum-rcon?label=Issues&color=orange)](https://github.com/AMURKA-PVE-SCUM/scum-rcon/issues)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[![UE4SS](https://img.shields.io/badge/UE4SS-4.0.0-blueviolet.svg)](https://github.com/AMURKA-PVE-SCUM/scum-rcon/releases/latest)
 
-> Статус: **версия 2.0.0**. Слои протокола, планировщика, конфигурации и работы с БД
-> покрыты автоматическими юнит-тестами и проверены на живом выделенном сервере SCUM
-> (см. [docs/release-process.md](docs/release-process.md)).
+[Скачать релиз](https://github.com/AMURKA-PVE-SCUM/scum-rcon/releases/latest) · [Справочник команд](COMMANDS.md) · [Настройка `config.ini`](docs/configuration.md) · [Гайд для хостингов](HOSTING_GUIDE.md) · [Сообщить об ошибке](https://github.com/AMURKA-PVE-SCUM/scum-rcon/issues)
+
+</div>
 
 ---
 
-## Зачем нужен этот плагин
+## О проекте
 
-Выделенные серверы SCUM предоставляют администрирование через `AdminCommands` Unreal,
-которые доступны только из консоли сервера или игрового чата. Этот плагин добавляет
-стандартный слушатель Source RCON, чтобы внешние инструменты (панели управления, боты,
-CI-тесты) могли запрашивать и изменять состояние сервера без игрового клиента, при этом
-все вызовы Unreal выполняются в игровом потоке (`GameThread`), а все обращения к SQLite —
-в отдельном рабочем потоке.
+Выделенные серверы **SCUM** не имеют встроенного RCON-сервера — административные команды `AdminCommands` доступны только из игровой консоли или чата. **SCUM-RCON** добавляет полноценный, высокопроизводительный интерфейс управления сервером для панелей, ботов и административных утилит без необходимости запускать игровой клиент.
+
+Плагин спроектирован с упором на стабильность тикрейта:
+- команды чтения выполняются в неблокирующем быстром контуре (`FastPath`) вне игрового потока;
+- работа с `SCUM.db` (SQLite) полностью вынесена в отдельный рабочий поток;
+- изменения игрового мира выполняются через ограниченный по времени планировщик `GameThread`.
+
+---
 
 ## Возможности
 
-- TCP-сервер Source RCON с аутентификацией, блокировкой по IP при подборе пароля,
-  белым списком IP, лимитами подключений и ограничением частоты команд на соединение.
-- Исходящий **обратный RCON-туннель** (`[uplink]`, аутентификация HMAC-SHA256) для
-  игровых хостингов, где входящие пользовательские TCP-порты закрыты файрволом/NAT.
-- Два контура исполнения: неблокирующий быстрый путь (`FastPath`) для чистого чтения и
-  ограниченный планировщик игрового потока (`GameThread`) для операций с объектами Unreal.
-- Репозитории игроков, отрядов, экономики, транспорта, квестов и баз поверх SQLite в
-  отдельном рабочем потоке (с автопоиском `-savedir` / `-userdir` и ручным переопределением
-  через `[db] path`).
-- Структурированный вывод JSON (`json`), пагинация ответов (`paging_enabled`, `SetPaging`,
-  `offset=/limit=/page=/per_page=`), режимы `dryrun`/`plan`, ключи идемпотентности
-  (`key=`) и пакетное выполнение (`batch`).
-- Структурированный журнал аудита JSONL (`request_id`, `verb`, `lane`, `outcome`, `latency`)
-  с ротацией и учётом отброшенных записей.
-- Операционная телеметрия через `RconStats` и `ServerHealth`, поток живых событий
-  (`PollEvents`), отражённая схема команд (`CommandSchema`, `ApiVersion`) и сведения
-  о сборке в логах запуска.
-- Справочник команд описан в [COMMANDS.md](COMMANDS.md), таблицы политик — в
-  [include/scum_rcon/dispatch/command_policy.hpp](include/scum_rcon/dispatch/command_policy.hpp).
+| Категория | Что умеет плагин |
+| --- | --- |
+| **Протокол и сеть** | Классический **Valve Source RCON** (TCP), белый список `allowed_ips`, защита от брутфорса (`max_auth_failures`), лимит сессий и ограничение частоты команд (`command_rate_per_sec` / `command_burst`). |
+| **Обратный туннель `[uplink]`** | Исходящее подключение к шлюзу `ScumRconApi` с аутентификацией **HMAC-SHA256** — работает на игровых хостингах (`xlgames`, `gghost`, `g-portal`), где входящие TCP-порты закрыты NAT/файрволом. |
+| **Производительность** | Разделение на `FastPath` (чтение без нагрузки на FPS сервера) и `GameThreadScheduler` (вызов нативных `AdminCommands`). |
+| **Работа с `SCUM.db`** | Потокобезопасные запросы по игрокам, отрядам, экономике, транспорту, квестам и базам. Автоматический поиск `-savedir` / `-userdir` и поддержка ручного пути `[db] path`. |
+| **API для ботов и панелей** | Структурированный вывод `json`, пагинация (`paging_enabled`, `SetPaging`, `offset=/limit=/page=/per_page=`), режимы `dryrun` / `plan`, ключи идемпотентности `key=`, пакетные запросы `batch`. |
+| **Наблюдаемость и аудит** | Метрики `RconStats` и `ServerHealth`, поток живых событий `PollEvents`, отражённая схема команд `CommandSchema` / `ApiVersion` и журнал аудита `rcon-audit.jsonl` с авторотацией. |
+
+---
 
 ## Архитектура вкратце
 
-```
- RCON-клиент ──TCP──▶ RconServer reactor (WSAPoll)
-                          │  разбор / авторизация / лимиты
-                          ├── FastPath ───▶ CommandDispatcher (только чтение, вне GameThread)
-                          └── GameLane ───▶ GameThreadScheduler ──▶ Unreal AdminCommands
-                                                    │
-                                      SQLite worker ┴──▶ SCUM.db
+```text
+ RCON-клиент / бот ──TCP──▶ RconServer (WSAPoll) / UplinkClient (HMAC-SHA256)
+                                │  разбор / авторизация / лимиты
+                                ├── FastPath ──▶ CommandDispatcher (вне GameThread)
+                                └── GameLane ──▶ GameThreadScheduler ──▶ Unreal AdminCommands
+                                                        │
+                                          SQLite worker ┴──▶ SCUM.db
 ```
 
-Полная модель компонентов, владение потоками и стратегия обработки ошибок: [ARCHITECTURE.md](ARCHITECTURE.md).
-Модель безопасности и границы доверия: [SECURITY.md](SECURITY.md).
+---
 
 ## Требования
 
-| Компонент | Версия |
-|---|---|
-| Выделенный сервер SCUM | Steam build `26864403` |
-| Загрузчик UE4SS | 4.0.0 |
-| Windows | 10/11 или Server 2019+ x64 |
-| Инструментарий сборки | MSVC 19.4x (VS 2022/2026 Build Tools), CMake ≥ 3.22 |
-| Среда выполнения | Статический MSVC runtime (`/MT`), установка Redistributable не требуется |
+| Компонент | Требование |
+| --- | --- |
+| **ОС** | Windows 10 / 11 или Windows Server 2019+ (x64) |
+| **Загрузчик** | **UE4SS 4.0.0** |
+| **Зависимости** | Не требуются — `main.dll` собран со статическим MSVC runtime (`/MT`) |
 
-## Сборка
-
-```powershell
-# Основной путь (CMake + CTest)
-cmake --preset windows-x64-release -DUE4SS_IMPORT_LIB=C:\SCUM\ue4ss\UE4SS.dll
-cmake --build --preset windows-x64-release
-ctest --preset windows-x64-release --output-on-failure
-
-# Запасной путь без CMake (прямой вызов MSVC, те же исходники)
-.\build.ps1 -Ue4ssDll C:\SCUM\ue4ss\UE4SS.dll -Configuration Release
-```
-
-Плагин линкуется с библиотекой импорта, сгенерированной из точной версии `UE4SS.dll`,
-поэтому случайное обновление загрузчика не приведёт к скрытому несоответствию ABI.
-Итоговый файл `main.dll` появляется в `build\`.
-
-Запуск юнит-тестов:
-
-```powershell
-ctest --preset windows-x64-release --output-on-failure
-# или напрямую:
-.\build\cmake\Release\scum_rcon_unit_tests.exe
-```
+---
 
 ## Установка
 
-1. Остановите сервер. Сделайте резервную копию `main.dll`, `config.ini` и текущего сохранения.
-2. Скопируйте `main.dll` в `<ПапкаМода>\dlls\` (обычно
-   `SCUM\Binaries\Win64\ue4ss\Mods\SCUM_RCON\dlls\`; имя папки может быть любым — плагин
-   ищет `config.ini` относительно расположения DLL).
-3. Убедитесь, что `enabled.txt` и `config.ini` находятся рядом с папкой `dlls\`.
-4. Задайте надёжный пароль в `[rcon] password`, затем запустите сервер.
-5. Проверьте работу командами `ServerHealth`, `ListCommands`, `ListPlayers`, `RconStats`,
-   `PollEvents 0 json`.
+1. **Остановите сервер SCUM** и сделайте резервную копию текущего `config.ini` и сохранения `SCUM.db`.
+2. **Скачайте архив** [`SCUM-RCON-2.0.0-Win64.zip`](https://github.com/AMURKA-PVE-SCUM/scum-rcon/releases/latest) из раздела **Releases** (исходный код для установки не нужен).
+3. **Распакуйте содержимое** в каталог сервера, чтобы получилась структура:
+   ```text
+   SCUM\Binaries\Win64\ue4ss\Mods\SCUM_RCON\
+   ├── config.ini
+   ├── enabled.txt
+   └── dlls\
+       └── main.dll
+   ```
+4. **Настройте `config.ini`:** задайте надёжный пароль в `[rcon] password` (или настройте `[uplink]` для хостинга). Подробнее — в [docs/configuration.md](docs/configuration.md) и [HOSTING_GUIDE.md](HOSTING_GUIDE.md).
+5. **Запустите сервер** и проверьте в `UE4SS.log` строку готовности `SCUM-RCON READY`, затем выполните проверочные команды:
+   ```text
+   ServerHealth
+   ListCommands
+   ListPlayers
+   RconStats
+   PollEvents 0 json
+   ```
 
-Пошаговые инструкции по эксплуатации, разбор инцидентов и откат: [docs/runbook.md](docs/runbook.md).
-Справочник конфигурации: [docs/configuration.md](docs/configuration.md).
+> [!IMPORTANT]
+> Протокол Source RCON передаёт данные по TCP **без шифрования**. Не открывайте прямой RCON-порт в публичный интернет: используйте `bind_address = 127.0.0.1` + SSH/VPN-туннель, частную сеть управления или режим `[uplink]`.
 
-## Конфигурация
+---
+
+## Быстрая конфигурация
+
+<details>
+<summary><b>Вариант 1: Прямое подключение (VPS / выделенный сервер / SSH-туннель)</b></summary>
 
 ```ini
 [rcon]
-enabled = true
-bind_address = 127.0.0.1
-port = 27020
-password = <надёжный общий секрет>
-allowed_ips = 127.0.0.1
+enabled              = true
+bind_address         = 127.0.0.1
+port                 = 27020
+password             = ВАШ_НАДЁЖНЫЙ_ПАРОЛЬ_ОТ_32_СИМВОЛОВ
+allowed_ips          = 127.0.0.1
 command_rate_per_sec = 50
-command_burst = 100
-paging_enabled = true
+command_burst        = 100
+paging_enabled       = true
 
 [logging]
 level = info
 ```
 
-Конфигурация проверяется перед применением: пароль по умолчанию, некорректный IPv4-адрес
-привязки или ошибка в белом списке прерывают запуск плагина вместо тихой деградации.
-Протокол Source RCON не шифруется — привязывайте порт к `127.0.0.1` или частной сети
-(см. [SECURITY.md](SECURITY.md)).
+</details>
 
-## Наблюдаемость
+<details>
+<summary><b>Вариант 2: Игровой хостинг с закрытыми портами (Reverse Uplink)</b></summary>
 
-- При старте пишется строка `SCUM-RCON <версия>+<коммит> <конфигурация> (MSVC …, <дата>)`.
-- `RconStats` показывает аптайм, подключения, статистику авторизаций, счётчики контуров,
-  глубину очереди, p95/максимальную задержку и число отброшенных записей аудита.
-- `rcon-audit.jsonl` фиксирует `ts_ms`, `peer`, `verb`, `lane`, `us`, `request_id`,
-  `outcome`, `ok`. Подробности: [docs/observability.md](docs/observability.md).
+```ini
+[rcon]
+enabled = false
 
-## Структура репозитория
+[uplink]
+enabled      = true
+host         = api.ваш-домен.ru
+port         = 27025
+server_id    = main
+secret       = ВАШ_ОБЩИЙ_СЕКРЕТ_HMAC
+reconnect_ms = 5000
 
-```
-include/scum_rcon/    публичные заголовки, по папке на каждый ограниченный контекст
-src/                  реализация, зеркально повторяющая include/scum_rcon
-tests/                фреймворк, юнит-тесты, интеграционный набор, заглушки UE4SS
-docs/                 архитектурные решения (ADR), runbook, модель угроз, процесс релиза
-scripts/              вспомогательные скрипты сборки, релиза и проверки цепочки поставок
-resources/            шаблон ресурса версии Windows
+[logging]
+level = info
 ```
 
-## Участие в разработке
+</details>
 
-Используйте Conventional Commits, обязательные тесты при изменении поведения и ноль
-новых предупреждений при `/W4`. Подробнее: [CONTRIBUTING.md](CONTRIBUTING.md) и
-[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
+Полное описание всех секций и параметров на русском языке: [docs/configuration.md](docs/configuration.md).
 
-## Безопасность
+---
 
-Сообщайте об уязвимостях конфиденциально, как описано в [SECURITY.md](SECURITY.md).
-Не открывайте публичный issue для эксплуатируемых проблем.
+## Документация
+
+| Документ | Описание |
+| --- | --- |
+| [COMMANDS.md](COMMANDS.md) | Полный справочник команд (`412` команд, `FastPath` / `GameThread`, флаги `json`, `dryrun`, `plan`, пагинация) |
+| [docs/configuration.md](docs/configuration.md) | Подробный справочник параметров `config.ini` и правил валидации |
+| [HOSTING_GUIDE.md](HOSTING_GUIDE.md) | Инструкция для игровых хостингов (`xlgames`, `gghost`, `G-Portal` и др.) |
+| [docs/api-reference.md](docs/api-reference.md) | Контракт API, JSON-формат ответов, коды ошибок, идемпотентность |
+| [docs/runbook.md](docs/runbook.md) | Эксплуатация, диагностика по `UE4SS.log`, инциденты и откат |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Архитектура, потоки, жизненный цикл и слои |
+| [SECURITY.md](SECURITY.md) | Модель угроз и чек-лист безопасности |
+| [CHANGELOG.md](CHANGELOG.md) | История изменений |
+
+---
+
+## Сообщить об ошибке
+
+Нашли баг, падение, неточность в команде или есть предложение по улучшению?  
+Пожалуйста, создайте обращение в разделе **[GitHub Issues](https://github.com/AMURKA-PVE-SCUM/scum-rcon/issues)**.
+
+Чтобы мы быстрее разобрались, приложите к обращению:
+1. Версию плагина (из `UE4SS.log` или `ApiVersion`).
+2. Фрагмент `UE4SS.log` с ошибкой или предупреждениями `[SCUM-RCON]`.
+3. Ваш `config.ini` (**обязательно удалите или скройте `password` и `secret`!**).
+4. Команду и шаги для воспроизведения проблемы.
+
+---
 
 ## Лицензия
 
-MIT — см. [LICENSE](LICENSE).
+Проект распространяется под лицензией **MIT** — подробности в файле [LICENSE](LICENSE).
