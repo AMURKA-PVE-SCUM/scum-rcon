@@ -1,438 +1,332 @@
-# 📖 Справочник команд SCUM-RCON (Command Reference)
+# 📖 Справочник команд SCUM-RCON (актуально для C++23 / UE4SS 4.0.0)
 
-Полное руководство по всем административным и кастомным командам, поддерживаемым серверным модом **SCUM-RCON**.
+Актуальная документация по всем административным, сервисным и игровым командам, проверенным на живом сервере **SCUM-RCON v2.0.0** (`412` уникальных команд в `ListCommands`, `462` записи в `verb_map`: `222` native + `240` blueprint).
 
-> 💡 **Примечание по синтаксису:**  
-> Все команды можно отправлять как с символом `#` (как в игровом чате), так и без него (например, `ListPlayers` и `#ListPlayers` эквивалентны). Регистр букв не имеет значения.
-
----
-
-## 📑 Содержание
-1. [🏗️ Система улучшения баз (Base Upgrade) — NEW](#1-️-система-улучшения-баз-base-upgrade--new)
-2. [🚗 Транспорт и логистика (Vehicles)](#2--транспорт-и-логистика-vehicles)
-3. [👥 Игроки, статистика и досье](#3--игроки-статистика-и-досье)
-4. [💬 Серверный чат и оповещения](#4--серверный-чат-и-оповещения)
-5. [📦 Спавн предметов, контейнеров и лута](#5--спавн-предметов-контейнеров-и-лута)
-6. [💰 Экономика и очки славы](#6--экономика-и-очки-славы)
-7. [🧭 Телепортация и спасение игроков](#7--телепортация-и-спасение-игроков)
-8. [🛡️ Модерация и управление игроками](#8-️-модерация-и-управление-игроками)
-9. [🤖 Управление роботами (Sentries) и зомби](#9--управление-роботами-sentries-и-зомби)
-10. [🛠️ Квесты и устранение софтлоков (Quest Toolkit)](#10-️-квесты-и-устранение-софтлоков-quest-toolkit)
-11. [⚙️ Управление сервером и окружением](#11-️-управление-сервером-и-окружением)
+> 💡 **Примечания по синтаксису и флагам (switches):**
+> - Префикс `#` необязателен (`ListPlayers` и `#ListPlayers` эквивалентны), регистр букв не имеет значения.
+> - Команды с пометкой **`FastPath`** выполняются **вне `GameThread`** (`< 1–15 мс`, без нагрузки на тик сервера).
+> - В конец любой команды можно добавить управляющие флаги (подробнее в [docs/api-reference.md](docs/api-reference.md)):
+>   - `json` / `--json` / `format=json` — структурированный JSON-ответ вместо текста;
+>   - `dryrun` / `--dry-run` — проверка плана выполнения разрушающей команды без изменений;
+>   - `plan` / `--plan` — описание плана выполнения любой команды без запуска;
+>   - `key=<id>` — ключ идемпотентности для безопасных повторов;
+>   - `offset=N`, `limit=N`, `page=N`, `per_page=N` — постраничная выдача длинных списков (если включена пагинация).
+> - Для команд, принимающих `SteamID64`, ID можно передать как аргумент цели. Такие RCON-вызовы выполняются в серверном контексте, а ID передаётся самой команде; права игрового администратора у целевого игрока не требуются.
+> - Команды, которым нужна онлайн-цель, проверяют её наличие до передачи в игровой поток. Без явного SteamID команды, требующие контекст игрока, сохраняют прежнее поведение.
 
 ---
 
-## 1. 🏗️ Система улучшения баз (Base Upgrade) — NEW
-
-Асинхронный движок пакетного улучшения элементов базы без зависаний сервера. 
-
-> ⚠️ **Важно:**  
-> В игре SCUM поддерживается **ТОЛЬКО ПОЛНЫЙ АПГРЕЙД** сразу до максимального уровня (Бетон / Concrete). Поэтапное улучшение (+1 уровень или до промежуточных материалов) движком SCUM не предусмотрено. Все постройки улучшаются сразу в максимальный тир.
-
----
-
-### `UpgradeBase`
-Запускает полный апгрейд построек базы игрока сразу до максимального уровня (бетон).
-* **Синтаксис:**
-  ```text
-  UpgradeBase <PlayerName | SteamID> [DelayMs]
-  ```
-  * `DelayMs` (по умолчанию: `300`): задержка между обработкой элементов в миллисекундах для исключения фризов сервера.
-* **Примеры:**
-  ```text
-  UpgradeBase 76561198000000000
-  UpgradeBase Survivor 250
-  UpgradeBase "Ivan Ivanov" 300
-  ```
-* **Ответ сервера:**
-  ```text
-  [BaseUpgrade] Started full upgrade of Survivor's base to Concrete (250ms/elem). Use 'UpgradeBaseStatus' to track.
-  ```
+## 📑 Оглавление
+1. [Системные команды и диагностика](#1-системные-команды-и-диагностика)
+2. [Игроки, досье и чат](#2-игроки-досье-и-чат)
+3. [Отряды и флаги (базы)](#3-отряды-и-флаги-базы)
+4. [Постепенный апгрейд баз (Base Upgrade)](#4-постепенный-апгрейд-баз-base-upgrade)
+5. [Транспорт и логистика (Vehicles)](#5-транспорт-и-логистика-vehicles)
+6. [Спавн предметов, существ и очистка](#6-спавн-предметов-существ-и-очистка)
+7. [Экономика и очки славы](#7-экономика-и-очки-славы)
+8. [Телепортация и модерация](#8-телепортация-и-модерация)
+9. [Квесты и устранение софтлоков](#9-квесты-и-устранение-софтлоков)
+10. [Мир, время, погода и бункеры](#10-мир-время-погода-и-бункеры)
+11. [Ограничения выделенного сервера](#11-ограничения-выделенного-сервера)
 
 ---
 
-### `UpgradeBaseRadius`
-Запускает полный апгрейд всех модульных элементов построек в указанном радиусе (в метрах) вокруг игрока до максимального уровня.
-* **Синтаксис:**
-  ```text
-  UpgradeBaseRadius <RadiusMeters> [PlayerName | SteamID] [DelayMs]
-  ```
-* **Примеры:**
-  ```text
-  UpgradeBaseRadius 50 Survivor 200
-  UpgradeBaseRadius 30 76561198000000000
-  ```
+## 1. Системные команды и диагностика
+
+### `ListCommands` · `FastPath`
+Выводит полный отсортированный список всех зарегистрированных на сервере команд (`412` уникальных команд на живом сервере). Поддерживает `json`.
+- **Синтаксис:** `ListCommands [json]`
+
+### `ApiVersion` (алиасы: `Hello`, `Api`) · `FastPath`
+Возвращает версию протокола API, строку сборки (`SCUM-RCON 2.0.0+...`) и поддерживаемые возможности.
+- **Синтаксис:** `ApiVersion [json]`
+
+### `Help` (алиасы: `Man`, `Usage`) · `FastPath`
+Показывает справку и синтаксис по указанной команде из отражённой схемы и встроенного реестра.
+- **Синтаксис:** `Help <CommandName> [json]`
+
+### `CommandSchema` · `FastPath`
+Возвращает отражённую схему параметров и типов для команд сервера (используется клиентами и ботами для валидации и генерации форм).
+- **Синтаксис:** `CommandSchema [CommandName] [json]`
+
+### `SetPaging` · `FastPath`
+Включает или отключает пагинацию длинных ответов на лету (без перезапуска сервера, по умолчанию задаётся через `[rcon] paging_enabled` в `config.ini`).
+- **Синтаксис:** `SetPaging [on|off|true|false|1|0|status] [json]`
+
+### `batch` · `FastPath` / `GameThread`
+Выполняет несколько RCON-команд за один запрос, разделённых `;;`.
+- **Синтаксис:** `batch <cmd1> ;; <cmd2> [;; ...]`
+
+### `RconStats` · `FastPath`
+Показывает телеметрию RCON-сервера: аптайм, активные подключения, статистику авторизаций, число `FastPath` и `GameThread` команд, глубину очереди, максимальное время тика, `Latency p95` и самую медленную команду сессии.
+- **Синтаксис:** `RconStats`
+
+### `CheckServerTime` · `GameThread`
+Возвращает текущее локальное время сервера (удобно использовать как health-check готовности `GameThread`).
+- **Синтаксис:** `CheckServerTime`
+- **Ответ:** `Server local time is 13:00.`
+
+### `DumpProps` · `GameThread`
+Выгружает UE4-свойства объекта (`PlayerController` или `PlayerRpcChannel`) в `UE4SS.log`.
+- **Синтаксис:** `DumpProps [SteamID | rpcch]`
+
+### `ShutdownServer` · `GameThread`
+Корректно останавливает игровой сервер.
+- **Синтаксис:** `ShutdownServer`
 
 ---
 
-### `UpgradeBaseStatus`
-Показывает текущее состояние активного процесса апгрейда: сколько элементов улучшено, сколько осталось, процент выполнения и расчетное время.
-* **Синтаксис:** `UpgradeBaseStatus`
-* **Пример вывода:**
-  ```text
-  [BaseUpgrade] In Progress: 142/350 elements (40.5%) | Target: Concrete | Delay: 250ms | Elapsed: 35s | Remaining: ~52s
-  ```
+## 2. Игроки, досье и чат
+
+### `ListPlayers` · `FastPath`
+Список онлайн-игроков (имя персонажа, Steam-ник, `SteamID64`, слава, баланс, координаты). Не засоряет игровой чат.
+- **Синтаксис:** `ListPlayers`
+
+### `Whois` (алиасы: `Dossier`, `PlayerInfo`) · `FastPath`
+Подробное досье игрока из `SCUM.db` (работает как для онлайн, так и для оффлайн игроков).
+- **Синтаксис:** `Whois <PlayerName | SteamID64>`
+- **Пример:** `Whois Viktoria_Kotova`
+
+### `Location` · `GameThread`
+Показывает координаты игрока.
+- **Синтаксис:** `Location [PlayerName | SteamID64]`
+
+### `SendChat` · `FastPath` (если нет онлайн-игроков) / `GameThread`
+Отправляет сообщение в игровой чат.
+- **Синтаксис:** `SendChat <type 0-7> "<message>" [SteamID64]`
+- Для адресной отправки укажите SteamID64. Некорректный или отсутствующий в игре адресат возвращает ошибку.
+- **Типы чата:** `0` локальный, `2` общий, `3` отряд, `4` жёлтый, `6` оранжевый, `7` админ.
+- **Пример:** `SendChat 2 "Плановый рестарт через 10 минут"`
+
+### `Announce` · `GameThread`
+Показывает системное объявление по центру экрана всем игрокам.
+- **Синтаксис:** `Announce "<message>"`
 
 ---
 
-### `UpgradeBaseStop` / `CancelUpgradeBase`
-Безопасно прерывает текущий процесс улучшения построек. Уже улучшенные блоки сохраняются.
-* **Синтаксис:** `UpgradeBaseStop` или `CancelUpgradeBase`
-* **Ответ сервера:** `[BaseUpgrade] Upgrade job cancelled by administrator.`
+## 3. Отряды и флаги (базы)
+
+### `ListSquads` · `FastPath`
+Список всех отрядов сервера с ID, названием и очками.
+- **Синтаксис:** `ListSquads`
+
+### `SquadInfo` · `FastPath`
+Детальный состав отряда с ролями (`Leader` / `Member`) и `SteamID64` участников.
+- **Синтаксис:** `SquadInfo <SquadId | SquadName>`
+- **Пример:** `SquadInfo 1`
+
+### `ListSquadMembers` · `GameThread`
+Выводит участников отряда средствами движка SCUM.
+- **Синтаксис:** `ListSquadMembers <SquadId>`
+
+### `ListFlags` · `FastPath`
+Список всех флагов и баз на сервере с владельцем, `FlagId`, `Base #N` и координатами.
+- **Синтаксис:** `ListFlags`
+
+### `ListBases` · `FastPath`
+Список всех баз в `SCUM.db` с `BaseID`, именем, владельцем, количеством элементов и координатами.
+- **Синтаксис:** `ListBases [filter]`
+
+### `FindBaseNear` · `FastPath`
+Поиск ближайшей базы в радиусе 500 м от онлайн-игрока.
+- **Синтаксис:** `FindBaseNear <PlayerName|SteamID>`
+
+### `RepairBase` · `FastPath`
+Восстанавливает `element_health = 1.0` для всех элементов базы в `SCUM.db`.
+- **Синтаксис:** `RepairBase <PlayerName|SteamID|BaseID> [radius_m=0]`
+
+### `TransferBase` · `FastPath` / `GameThread (live)`
+Передаёт владение базой и всеми её элементами другому игроку в `SCUM.db`. С флагом `live` дополнительно рассылает `NetMulticast_ChangeFlagOwner` через `AConZBaseManager`.
+- **Синтаксис:** `TransferBase <BaseID> <NewOwnerSteamID|PlayerName> [live]`
+
+### `DestroyFlag` · `GameThread`
+Удаляет флаг базы по `FlagId`.
+- **Синтаксис:** `DestroyFlag <FlagId>`
 
 ---
 
-## 2. 🚗 Транспорт и логистика (Vehicles)
+## 4. Постепенный апгрейд баз (Base Upgrade)
 
-### `BringVehicle`
-Интеллектуальная доставка любого транспорта прямо к персонажу (автомобиль появляется на расстоянии ~6.5 м прямо перед игроком на уровне земли). Новые координаты сразу фиксируются в `SCUM.db`.
-* **Синтаксис:**
-  ```text
-  BringVehicle <VehicleId> [PlayerName | SteamID]
-  ```
-* **Двухрежимная механика:**
-  * **Автомобиль в памяти (Live):** телепортируется мгновенно прямо к игроку. Персонаж игрока остаётся неподвижным (**0 перемещений**).
-  * **Автомобиль в выгруженном секторе (Dormant):** неблокирующий стейт-машин стримит сектор, спавнит авто в памяти, переносит его к игроку и сохраняет координаты.
-* **Примеры:**
-  ```text
-  BringVehicle 20164 Survivor
-  BringVehicle 150024 76561198000000000
-  ```
-* **Ответ:**
-  ```text
-  BringVehicle: brought BPC_Laika (ID 20164) to Survivor (76561198000000000) at {55756.7, 383588.8, 49196.1} [actor teleported live in world]
-  ```
+Асинхронная система постепенного улучшения построек с защитой от переполнения сетевого буфера `FBitWriter`.
 
----
+> ⚠️ **Важно:**
+> - Для баз свыше `100` элементов минимальная задержка автоматически ограничивается `>= 120 мс/элемент`.
+> - Поддерживается работа по `BaseID`, даже если владелец базы оффлайн (при наличии хотя бы 1 онлайн-игрока в мире).
+> - Для радиуса свыше 3000 см (30 м) укажите конкретного игрока или базу через `UpgradeBase <PlayerName|SteamID|BaseID> step 120 <radius_m>`. Нативная команда возвращает ошибку для такого радиуса.
 
-### `ListSpawnedVehicles` (алиас: `ListVehicles`)
-Выводит полный перечень всей созданной на сервере техники с координатами, типами, пользовательскими именами и владельцами. Данные читаются напрямую из `SCUM.db` в WAL-режиме без нагрузки на FPS сервера.
-* **Синтаксис:** `ListSpawnedVehicles`
-* **Формат вывода:**
-  ```text
-  ID <id> | <VehicleClass> | name: <CustomName> | (<X>, <Y>, <Z>) | owner: <OwnerName> (db id <OwnerDbID>)
-  ```
-* **Пример вывода:**
-  ```text
-  ID 20164 | BPC_Laika_ES_C | name: Laika | (125400, -34200, 1500) | owner: Survivor (db id 4)
-  ID 250005 | BPC_Cruiser_ES_C | name: Cruiser | (130100, -32800, 1450) | owner: Survivor (db id 4)
-  ID 300122 | BPC_Wolfswagen_ES_C | name: Wolf | (-45000, 89000, 2100) | owner: unowned (db id 0)
-  ```
+### `UpgradeBase` · `FastPath` (постановка задачи) + фоновый `Tick`
+- **Синтаксис:** `UpgradeBase <PlayerName|SteamID|BaseID> [tier=concrete|brick|metal|wood|step] [delay_ms=300] [radius_m=0]`
+- **Примеры:**
+  - `UpgradeBase 76561198016591498 concrete 150 150`
+  - `UpgradeBase 2 concrete 120 150`
+
+### `UpgradeBaseStatus` · `FastPath`
+Показывает прогресс активного апгрейда (проход, элементы, операции, ETA).
+- **Синтаксис:** `UpgradeBaseStatus`
+
+### `CancelUpgradeBase` · `FastPath`
+Безопасно отменяет активный апгрейд базы.
+- **Синтаксис:** `CancelUpgradeBase`
+
+### `DowngradeBase` · `FastPath` / `GameThread (live)`
+Обходной даунгрейд модульных построек базы. По умолчанию обновляет `SCUM.db` (100% сохранность элементов; применяется после рестарта). С флагом `live` выполняет пакетную замену в мире без рестарта.
+- **Синтаксис:** `DowngradeBase <PlayerName|SteamID|BaseID> [tier=brick|metal|wood|twig|step] [radius_m=0] [live]`
+- **Пример:** `DowngradeBase 12 metal` или `DowngradeBase Viktoria_Kotova step`
 
 ---
 
-### `SpawnVehicle`
-Создает новый экземпляр транспорта по координатам или рядом с игроком.
-* **Синтаксис:**
-  ```text
-  SpawnVehicle <VehicleClass> Location "<X> <Y> <Z>"
-  SpawnVehicle <VehicleClass> <SteamID | PlayerName>
-  ```
-* **Примеры:**
-  ```text
-  SpawnVehicle BPC_Laika Location "125400 -34200 1500"
-  SpawnVehicle BPC_Dirtbike 76561198000000000
-  ```
+## 5. Транспорт и логистика (Vehicles)
+
+### `ListVehicles` (алиас: `ListSpawnedVehicles`) · `FastPath`
+Список всего транспорта из `SCUM.db` (ID, класс, имя, координаты, владелец).
+- **Синтаксис:** `ListVehicles`
+
+### `BringVehicle` · `FastPath` (валидация) + `GameThread`
+Доставляет транспорт (включая выгруженный в выгруженном секторе) к игроку.
+- **Синтаксис:** `BringVehicle <VehicleId> [PlayerName | SteamID64]`
+- Если онлайн несколько игроков, укажите цель. При неоднозначном имени используйте SteamID64.
+
+### `SpawnVehicle` · `GameThread` (`ChatPipeline`)
+Спавнит транспорт рядом с игроком или по координатам.
+- **Синтаксис:** `SpawnVehicle <VehicleId> <SteamID64>`
+- **Примеры:**
+  - `SpawnVehicle BPC_Laika 76561198016591498`
+  - `SpawnVehicle BPC_Kinglet_Duster 76561198016591498`
+
+### `TeleportToVehicle` · `GameThread`
+Телепортирует игрока к указанному транспорту.
+- **Синтаксис:** `TeleportToVehicle <VehicleId> [SteamID64]`
+
+### `RenameVehicle` · `GameThread`
+Переименовывает транспорт.
+- **Синтаксис:** `RenameVehicle <VehicleId> "<NewName>"`
+
+### `DestroyVehicle` · `GameThread`
+Удаляет транспорт по ID.
+- **Синтаксис:** `DestroyVehicle <VehicleId>`
+
+### `DestroyAllVehicles` · `GameThread`
+Удаляет весь транспорт на сервере.
+- **Синтаксис:** `DestroyAllVehicles`
 
 ---
 
-### `DestroyAllVehicles`
-Удаляет весь транспорт на сервере, не привязанный к базам или замкам.
-* **Синтаксис:** `DestroyAllVehicles`
+## 6. Спавн предметов, существ и очистка
+
+При передаче `SteamID64` в конце команда выполняется в серверном контексте, а ID остаётся в аргументах команды. Так она не зависит от игровых прав целевого игрока. Для команд, размещающих объект у игрока, цель должна быть онлайн.
+
+### Спавн
+Для команд с аргументом `Count` действует предел 1–100 на один вызов.
+- `SpawnItem <ItemId> [Count] <SteamID64>` — выдать предмет (пример: `SpawnItem Apple 5 76561198016591498`)
+- `SpawnInventoryFullOf <Container> <Count> <Item> [SteamID64]` — заспавнить контейнер с предметами
+- `SpawnZombie <Asset> [Count] [SteamID64]` — заспавнить зомби
+- `SpawnAnimal <Asset> [Count] [SteamID64]` — заспавнить животное
+- `SpawnArmedNPC <Asset> [Count] [SteamID64]` — заспавнить вооружённого NPC
+- `SpawnRandomZombie [Count] [SteamID64]` — случайные зомби
+- `SpawnRandomAnimal [Count] [SteamID64]` — случайные животные
+- `SpawnBrenner [SteamID64]` — огнемётчик Brenner
+- `SpawnRazor [SteamID64]` — мутант Razor
+
+### Очистка в радиусе
+- `DestroyAllItemsWithinRadius <Item> <Radius_m> [SteamID64]` — **важно:** первым аргументом идёт ID предмета (пример: `DestroyAllItemsWithinRadius Apple 50 76561198016591498`)
+- `DestroyZombiesWithinRadius <Radius_m> [SteamID64]`
+- `DestroyAllAnimalsWithinRadius <Radius_m> [SteamID64]`
+- `DestroyArmedNPCsWithinRadius <Radius_m> [SteamID64]`
+- `DestroyCorpsesWithinRadius <Radius_m> [SteamID64]`
 
 ---
 
-## 3. 👥 Игроки, статистика и досье
+## 7. Экономика и очки славы
 
-### `ListPlayers`
-Возвращает список всех активных игроков онлайн с пингом и идентификаторами. Ответ отправляется **только в RCON** (не засоряет игровой чат сервера).
-* **Синтаксис:** `ListPlayers`
-* **Пример вывода:**
-  ```text
-  76561198000000000 | Survivor | ping: 24ms
-  76561198000000001 | Hunter | ping: 55ms
-  ```
-
----
-
-### `Whois` (алиасы: `Dossier`, `PlayerInfo`)
-Мгновенное подробное досье любого игрока сервера. Работает как для **онлайн**, так и для **оффлайн** игроков!
-* **Синтаксис:**
-  ```text
-  Whois <SteamID | PlayerName>
-  ```
-* **Пример:** `Whois Survivor` или `Whois 76561198000000000`
-* **Пример вывода:**
-  ```text
-  [WHOIS] Profile for: Survivor (SteamID: 76561198000000000)
-    Status: ONLINE | Location: X=125400.12 Y=-34200.54 Z=1500.00
-    Fame: 1,540
-    Money: $4,500 (Wallet: $1,500 | Bank: $3,000 | Gold: 12)
-    Kills: 8 | Deaths: 2 | K/D: 4.00
-    Puppet Kills: 142 | Headshots: 45
-    Playtime: 58.4 hrs
-    Squad: NightRaiders
-    Vehicles Owned (2): #20164: BPC_Laika, #250005: BPC_Cruiser
-  ```
+- `SetCurrencyBalance <CurrencyType 0|1|2> <Amount> <Player>` — установить баланс (`0` наличные, `1` банк, `2` золото)
+- `ChangeCurrencyBalance <CurrencyType 0|1|2> <Amount> <Player>` — изменить баланс (`+/-`)
+- `SetCurrencyBalanceToAllOnline <CurrencyType 0|1|2> <Amount>` — установить баланс всем онлайн
+- `ChangeCurrencyBalanceToAllOnline <CurrencyType 0|1|2> <Amount>` — изменить баланс всем онлайн
+- `SetFamePoints <Amount> <Player>` — установить славу
+- `ChangeFamePoints <Amount> <Player>` — изменить славу (`+/-`)
+- `SetFamePointsToAllOnline <Amount>` — установить славу всем онлайн
+- `ResetPlayerBalances <PlayerId> true` — сбросить финансы и славу игрока
+- `RandomizePriceDeltas` — пересчитать колебания цен у торговцев
+- `ResetEconomy` — сбросить экономику торговцев
 
 ---
 
-### `ListSquads`
-Выводит список всех зарегистрированных отрядов сервера, их лидеров, славу и список всех участников.
-* **Синтаксис:** `ListSquads`
-* **Пример вывода:**
-  ```text
-  Squad [1] "NightRaiders" | Leader: Survivor (76561198000000000) | Members: 3 | Fame: 2100
-    - Survivor (Leader)
-    - Ghost (Member)
-    - Hunter (Member)
-  ```
+## 8. Телепортация и модерация
+
+### Телепортация
+- `Unstuck [PlayerName | SteamID64]` · `FastPath` (если оффлайн) / `GameThread` — поднять застрявшего игрока на `+1.5 м`
+- `Teleport <X> <Y> <Z> <SteamID64>` — телепорт по координатам
+- `TeleportTo <TargetPlayer> [SteamID64]` — телепорт к игроку
+- `TeleportToMe <PlayerName | SteamID64>` — телепорт игрока к вызывающему
+- `TeleportTo3pm [PlayerName | SteamID64]` — телепорт в случайную точку карты
+
+### Модерация и режимы
+- `Kick <PlayerName | SteamID64>` / `KickPlayer <PlayerName | SteamID64>`
+- `Ban <PlayerName | SteamID64>` / `BanPlayer <PlayerName | SteamID64>`
+- `UnbanPlayer <SteamID64>`
+- `MutePlayer <PlayerName | SteamID64>` / `UnmutePlayer <PlayerName | SteamID64>`
+- `SilencePlayer <PlayerName | SteamID64>` / `UnsilencePlayer <PlayerName | SteamID64>`
+- `ListMutedPlayers` / `ListSilencedPlayers`
+- `GrantElevatedStatus <SteamID64>` / `RevokeElevatedStatus <SteamID64>`
+- `SetGodMode <true|false> [SteamID64]`
+- `SetImmortality <true|false> [SteamID64]`
+- `SetInfiniteStamina <true|false> [SteamID64]`
+- `SetInfiniteOxygen <true|false> [SteamID64]`
+- `SetInfiniteAmmo <true|false> [SteamID64]`
+- `SetAttributes <Strength 1-8> <Constitution 1-5> <Dexterity 1-5> <Intelligence 1-5> <SteamID64>`
+- `SetSkillLevel <Skill> <Level 0-5> [Percentage] <SteamID64>`
+
+Все нативные команды, которым передан аргумент `SteamID64`, выполняются через серверный RCON-контекст; ID не заменяется `PlayerController` цели. Игровые права игрока не меняются. Для `SetAttributes` и `SetSkillLevel` цель обязательна и должна быть онлайн.
 
 ---
 
-### `ListFlags`
-Выводит список установленных баз и флагов на сервере с координатами и идентификаторами владельцев.
-* **Синтаксис:** `ListFlags`
-* **Пример вывода:**
-  ```text
-  Flag #1 | Squad: NightRaiders | Owner: Survivor (76561198000000000) | Pos: (125000, -34000, 1500)
-  ```
+## 9. Квесты и устранение софтлоков
+
+- `FindQuestLockouts` · `FastPath` — поиск проблемных активных квестов в `SCUM.db`
+- `DeleteActiveQuestsForUser <17-digit SteamID>` · `FastPath` — удалить активные квесты игрока
+- `RunQuestUnstick` · `FastPath` — массовая очистка зависших квестов по правилам `config.ini`
 
 ---
 
-## 4. 💬 Серверный чат и оповещения
+## 10. Мир, время, погода и бункеры
 
-### `SendChat`
-Отправляет сообщение в игровой чат от имени системы/сервера в указанный канал.
-* **Синтаксис:**
-  ```text
-  SendChat <ChatType> <Message> [TargetSteamID]
-  ```
-* **Каналы (ChatType):**
-  * `0` — **Global** (Общий глобальный чат)
-  * `1` — **Local** (Локальный чат вокруг персонажа)
-  * `2` — **Squad** (Чат отряда)
-  * `3` — **Admin** (Административный чат)
-  * `4` — **Private** (Личное сообщение конкретному игроку по `TargetSteamID`)
-* **Примеры:**
-  ```text
-  SendChat 0 "Внимание: Плановый перезапуск сервера через 15 минут!"
-  SendChat 4 "Вам начислен ежедневный бонус: $1,000" 76561198000000000
-  ```
+- `SetTime <0..24>` — установить время суток
+- `SetTimeSpeed <Multiplier>` — скорость течения времени (`1` = стандарт)
+- `SetWeather <0..1>` — погода (`0` ясно, `1` шторм)
+- `ScheduleCargoDrop <Player>` — запланировать аирдроп
+- `ListActiveAbandonedBunkers` — статус заброшенных бункеров
+- `ListActiveSecretBunkers` — статус секретных бункеров
 
 ---
 
-### `Announce`
-Выводит системное оповещение жирным текстом по центру экрана всех игроков.
-* **Синтаксис:** `Announce <Message>`
-* **Пример:** `Announce Рестарт сервера через 5 минут!`
+## 11. Ограничения выделенного сервера
+
+Следующие команды движка **намеренно заблокированы** на уровне `CommandPolicy` (`FastPath`, без нагрузки на `GameThread`):
+
+1. **Клиентская debug-отрисовка (вызывала краш `EXCEPTION_ACCESS_VIOLATION` при входе игрока на выделенном сервере):**
+   `VisualizePlayerAiming`, `VisualizeBulletTrajectories`, `VisualizeAnimalLocation`, `VisualizeArmedNPCLocation`, `VisualizeBirdFlockLocations`, `VisualizeZombieLocation`, `DrawDebugZombieCapsulesOnLegacySpawnPoints`, `DrawEnemyHealthBars`, `DrawNearbyEncounters`, `ShowVehicleDebug`, `ToggleZombieNavigationLogging`, `ToggleFamePointsDebugVisualization`.
+2. **Опасные вызовы без аргументов:**
+   - Голый `loot` (без подкоманды) — заблокирован для предотвращения зависания `GameThread`.
+   - Голый `VisualizeVehicleTrajectory` (без `<VehicleId>`) — выводит подсказку `usage:` вместо краша.
+3. **Команды, требующие онлайн-контроллера (`RequiresOnlinePlayer`):**
+   `AddBleedingInjury`, `AddPrisonerBodyEffect`, `AddRadiationPresence`, `RemoveBleedingInjury`, `RemovePrisonerBodyEffect`, `Knockout`, `KnockoutPrisoner`, `Inventory`, `EquipParachute`, `Flash`, `LeaveCorpse`, `Suicide`, `CrashMajestically`, `AdminLight`, `ApexFacility`, `SetFeatureFlag`, `SkipDiseaseIncubationStage`, `VisualizePath` — при отсутствии игроков онлайн мгновенно возвращают `ERR: '...' requires an online player controller` на `FastPath`.
 
 ---
 
-## 5. 📦 Спавн предметов, контейнеров и лута
+## 12. Нативные команды ядра (`CoreKernelService` & `EventStream`)
 
-### `SpawnItem`
-Спавнит предмет в мире по координатам или прямо перед указанным игроком.
-* **Синтаксис:**
-  ```text
-  SpawnItem <ItemClass> [Count] [Health] [Ammo] [Location "<X> <Y> <Z>" | TargetSteamID]
-  ```
-* **Примеры:**
-  ```text
-  SpawnItem Apple 5 76561198000000000
-  SpawnItem Weapon_AK47 1 100 30 Location "125400 -34200 1500"
-  SpawnItem Lockpick_Advanced_Item 3 Survivor
-  ```
-
----
-
-### `SpawnInventoryFullOf`
-Спавнит контейнер (сундук, рюкзак, шкаф), полностью заполненный указанным предметом.
-* **Синтаксис:**
-  ```text
-  SpawnInventoryFullOf <ContainerClass> <Count> <ItemClass> Location "<X> <Y> <Z>"
-  SpawnInventoryFullOf <ContainerClass> <Count> <ItemClass> <SteamID | PlayerName>
-  ```
-* **Примеры:**
-  ```text
-  SpawnInventoryFullOf BP_WoodenChest 50 BPC_Ammo_7_62x39mm Location "125400 -34200 1500"
-  SpawnInventoryFullOf BP_MetalChest 20 BPC_Weapon_M4A1 76561198000000000
-  ```
-
----
-
-## 6. 💰 Экономика и очки славы
-
-### `SetFamePoints` / `ChangeFamePoints`
-* `SetFamePoints <Amount> [SteamID]` — **перезаписывает** количество очков славы абсолютным значением.
-* `ChangeFamePoints <+Amount | -Amount> [SteamID]` — **суммирует** или вычитает очки славы от текущего баланса игрока (рекомендуется для наград и голосований!).
-* **Примеры:**
-  ```text
-  ChangeFamePoints +50 76561198000000000
-  SetFamePoints 1000 Survivor
-  ```
-
----
-
-### `SetCurrencyBalance` / `ChangeCurrencyBalance`
-* **Типы валюты:** `Cash` (наличные/кошелек), `Gold` (золото).
-* **Синтаксис:**
-  ```text
-  SetCurrencyBalance <Cash|Gold> <Amount> [SteamID]
-  ChangeCurrencyBalance <Cash|Gold> <+Amount|-Amount> [SteamID]
-  ```
-* **Примеры:**
-  ```text
-  ChangeCurrencyBalance Cash +1500 76561198000000000
-  ChangeCurrencyBalance Gold +5 Survivor
-  SetCurrencyBalance Cash 10000 76561198000000000
-  ```
-
----
-
-## 7. 🧭 Телепортация и спасение игроков
-
-### `Unstuck`
-Безопасно перемещает застрявшего персонажа игрока вверх на +1.5–2 метра без риска провалиться под текстуры.
-* **Синтаксис:** `Unstuck <PlayerName | SteamID>`
-* **Пример:** `Unstuck Survivor`
-* **Ответ:** `Unstuck: successfully unstuck Survivor (76561198000000000) from {1250, 450, 100} to {1250, 450, 250}`
-
----
-
-### `Teleport`
-Телепортирует персонажа в указанные 3D координаты.
-* **Синтаксис:** `Teleport <X> <Y> <Z> [SteamID]`
-* **Пример:** `Teleport 125400 -34200 1500 76561198000000000`
-
----
-
-### `TeleportTo`
-Телепортирует одного игрока к другому игроку.
-* **Синтаксис:** `TeleportTo <PlayerName|SteamID> <TargetPlayerName|TargetSteamID>`
-* **Пример:** `TeleportTo Hunter Survivor`
-
----
-
-## 8. 🛡️ Модерация и управление игроками
-
-### `Kick`
-Принудительно отключает игрока от сервера.
-* **Синтаксис:** `Kick <SteamID | PlayerName> [Reason]`
-* **Пример:** `Kick 76561198000000000 "AFK"`
-
----
-
-### `Ban` / `Unban`
-* `Ban <SteamID | PlayerName> [Reason]` — банит игрока на сервере с записью в `BannedUsers.ini`.
-* `Unban <SteamID>` — снимает бан с игрока.
-* **Примеры:**
-  ```text
-  Ban 76561198000000001 "Читы / Wallhack"
-  Unban 76561198000000001
-  ```
-
----
-
-### `Silence` / `Unsilence`
-* `Silence <SteamID> [DurationMinutes]` — блокирует возможность писать в чат.
-* `Unsilence <SteamID>` — снимает мут чата.
-* **Пример:** `Silence 76561198000000000 60`
-
----
-
-### `SetGodMode`
-Включает или выключает режим бессмертия для персонажа.
-* **Синтаксис:** `SetGodMode [SteamID] <True | False>`
-* **Пример:** `SetGodMode 76561198000000000 True`
-
----
-
-## 9. 🤖 Управление роботами (Sentries) и зомби
-
-### `ListSentries`
-Выводит список всех активных военных роботов на карте с их координатами и состоянием здоровья.
-* **Синтаксис:** `ListSentries`
-
----
-
-### `DestroySentriesWithinRadius`
-Уничтожает всех роботов в заданном радиусе (в см/метрах) от указанной точки.
-* **Синтаксис:** `DestroySentriesWithinRadius <Radius> <X> <Y> <Z>`
-* **Пример:** `DestroySentriesWithinRadius 5000 150200 -82000 4200`
-
----
-
-### `SuppressSentryRespawn`
-Временно подавляет автоматический респавн роботов.
-* **Синтаксис:** `SuppressSentryRespawn <on | off>`
-
----
-
-### `SetSectorScanEnabled`
-Включает или выключает меха роботов по секторам на сервере.
-* **Синтаксис:** `SetSectorScanEnabled <True | False>`
-
----
-
-### `DestroyZombiesWithinRadius`
-Уничтожает всех бродячих марионеток (зомби) в заданном радиусе.
-* **Синтаксис:** `DestroyZombiesWithinRadius <Radius>`
-* **Пример:** `DestroyZombiesWithinRadius 10000`
-
----
-
-## 10. 🛠️ Квесты и устранение софтлоков (Quest Toolkit)
-
-Набор инструментов для защиты сервера от крашей и «софтлоков» (когда персонаж не может войти на сервер из-за поврежденного или зависшего квеста в `SCUM.db`).
-
-### `FindQuestLockouts`
-Сканирует базу данных на наличие персонажей с активными проблемными квестами (список которых задан в `config.ini` секции `[quests] blocked`).
-* **Синтаксис:** `FindQuestLockouts`
-
----
-
-### `DeleteActiveQuestsForUser`
-Безопасно удаляет зависшие квесты у конкретного игрока по его SteamID, позволяя ему сразу войти на сервер без сброса персонажа.
-* **Синтаксис:** `DeleteActiveQuestsForUser <17-digit SteamID>`
-* **Пример:** `DeleteActiveQuestsForUser 76561198000000000`
-* **Ответ:** `questdb: deleted 2 active_quest row(s) for SteamID 76561198000000000`
-
----
-
-### `RunQuestUnstick`
-Запускает массовую процедуру авто-очистки зависших квестов для всех обнаруженных проблемных профилей игроков.
-* **Синтаксис:** `RunQuestUnstick`
-
----
-
-## 11. ⚙️ Управление сервером и окружением
-
-### `SetTime`
-Устанавливает игровое время суток на сервере.
-* **Синтаксис:** `SetTime <Hour> [Minute]`
-* **Пример:** `SetTime 12 00` (полдень)
-
----
-
-### `SetWeather`
-Управляет погодными условиями (облачность / осадки) от `0.0` (ясно) до `1.0` (гроза).
-* **Синтаксис:** `SetWeather <Value>`
-* **Пример:** `SetWeather 0`
-
----
-
-### `RestartServer` / `ShutdownServer`
-Запускает таймер плановой перезагрузки или выключения сервера с уведомлением игроков.
-* **Синтаксис:**
-  ```text
-  RestartServer <Seconds>
-  ShutdownServer <Seconds>
-  ```
-* **Пример:** `RestartServer 60`
-
----
-
-### `ListCommands`
-Выводит список всех доступных команд, зарегистрированных в текущий момент на сервере.
-* **Синтаксис:** `ListCommands`
+- `ServerHealth` · `FastPath` — сводка ядра (`Server FPS`, `avg/max tick`, `spikes>66ms`, `DB Worker`, `EventStream latest_seq`, `Engine Hooks`)
+- `PollEvents [SinceSeq]` · `FastPath` — чтение живых событий ядра (`pvp_kill`, `flag_overtake`, `vehicle_destroyed`, `player_login`, `player_logout`)
+- `WarnPlayer <Player|SteamID> <Message> [DurationSec]` — цветное предупреждение на экран игрока (`ConZPlayerController::ShowWarningMessage`)
+- `HudMessage <all|Player|SteamID> <Message>` — HUD-сообщение игроку или всем (`ConZGameMode::SendHUDMessageToAll` / `SendHUDMessageToClient`)
+- `KillFeed <SteamID64> <Prefix> <CharacterName> <Suffix>` — кастомное сообщение в KillFeed
+- `SetLiveFame <Player|SteamID> <Value>` — изменение Fame Points в реальном времени
+- `SyncBalance <Player|SteamID> <CurrencyType(0..2)> <Amount>` — синхронизация реплицируемого баланса игрока
+- `SavePlayer <Player|SteamID>` — принудительное сохранение состояния профиля (`SaveState`)
+- `KickNative <Player|SteamID> [Reason]` — нативный кик через `ConZGameMode::KickPlayer`
+- `DestroyBaseInRadius <X> <Y> <Z> <Radius_cm>` — удаление построек в радиусе, максимум 50000 см (500 м; `ConZBaseManager::NetMulticast_DestroyAllElementsInRadius`)
+- `DamageBaseElement <BaseId> <ElementId> <X> <Y> <Z> <Damage>` — точечный урон элементу базы (`NetMulticast_ApplyDamageToBaseElement`)
+- `SetBaseOwner <BaseId> <UserProfileId>` / `ClearBaseOwner <BaseId>` — назначить/снять владельца базы (`NetMulticast_SetBaseOwnerPlayerId` / `ClearBaseOwnerPlayerId`)
+- `TickBaseDecay <DeltaSeconds>` — принудительный шаг распада баз (`NetMulticast_ProcessDecay`)
+- `LiveSquadInfo <UserProfileId>` / `CreateSquad <SquadId>` / `SquadAdd <Player|SteamID> <SquadId>` / `SquadRemove <UserProfileId> [SquadId]` / `CleanupSquads` — прямое управление отрядами в `ConZGameState`
+- `TournamentStatus` / `EndTournament` — статус и завершение турниров в `ConZGameState`

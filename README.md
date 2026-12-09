@@ -1,253 +1,165 @@
-# SCUM-RCON (Dedicated Server RCON Mod)
+# SCUM-RCON
 
-[![Release](https://img.shields.io/badge/Release-v1.2.4-blue.svg)](https://github.com/AMURKA-PVE-SCUM/scum-rcon/releases/tag/v1.2.4)
-[![Status](https://img.shields.io/badge/Status-BETA%20%2F%20Experimental-yellow.svg)]()
-[![SCUM Version](https://img.shields.io/badge/SCUM-1.3.x%20Compatible-orange.svg)]()
-[![Platform](https://img.shields.io/badge/Platform-Windows%20Win64-blue.svg)]()
-[![Protocol](https://img.shields.io/badge/Protocol-Valve%20Source%20RCON-green.svg)]()
+[![CI](https://github.com/scum-rcon/scum-rcon/actions/workflows/ci.yml/badge.svg)](https://github.com/scum-rcon/scum-rcon/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/scum-rcon/scum-rcon/actions/workflows/codeql.yml/badge.svg)](https://github.com/scum-rcon/scum-rcon/actions/workflows/codeql.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![C++23](https://img.shields.io/badge/C%2B%2B-23-00599C.svg)](CMakeLists.txt)
 
-> [!WARNING]
-> **ВНИМАНИЕ: ЭКСПЕРИМЕНТАЛЬНАЯ BETA-ВЕРСИЯ!**  
-> Данная сборка находится в стадии активного тестирования. Возможна нестабильная работа и падения сервера при непредвиденных нагрузках и сценариях.  
-> **Обязательно делайте регулярные резервные копии `SCUM.db` и сохранений сервера!**
+Серверный плагин **Valve Source RCON** для выделенных серверов SCUM, загружаемый через
+**UE4SS 4.0.0** на **Unreal Engine 4.27**. Написан на C++23 для Windows x64, с полной
+изоляцией работы SQLite от игрового потока.
 
-**SCUM-RCON** — серверный мод на базе UE4SS для выделенных серверов **SCUM**, реализующий полноценный **Source RCON** сервер.
-
-В [v1.2.4](RELEASE_NOTES_v1.2.4.md) SQLite-запросы перенесены в фоновую очередь,
-исправлены повторная установка хуков и выбор мира при переходе с загрузочной
-карты. Для обновления существующей установки достаточно заменить `main.dll`
-и перезапустить сервер, сохранив свой `config.ini`. Полный комплект содержит
-шаблонный пароль `CHANGE_ME_BEFORE_USE`; перед первым запуском его нужно изменить.
-Контрольные суммы файлов опубликованы в `SHA256SUMS.txt`.
-
-Позволяет удалённо выполнять любые административные и кастомные команды с любого стандартного RCON-клиента, консоли или стороннего бота без необходимости нахождения администратора в игре.
+> Статус: **версия 2.0.0**. Слои протокола, планировщика, конфигурации и работы с БД
+> покрыты автоматическими юнит-тестами и проверены на живом выделенном сервере SCUM
+> (см. [docs/release-process.md](docs/release-process.md)).
 
 ---
 
-## 🌟 Ключевые возможности (Features)
+## Зачем нужен этот плагин
 
-* **Удалённое администрирование через Source RCON**:
-  * Поддержка любых стандартных RCON-клиентов (`mcrcon`, `rcon-cli`, BattleMetrics, Web-панелей, Discord/Telegram-ботов).
-  * Выполнение команд без присутствия администратора онлайн на сервере.
-* **Управление транспортом и база данных `SCUM.db`**:
-  * `BringVehicle <VehicleId> [Player]` — мгновенная доставка транспорта к игроку: для загруженных авто — без перемещения игрока, для спящих — через безопасный неблокирующий асинхронный стриминг.
-  * `ListSpawnedVehicles` — выводит полный список всего созданного на сервере транспорта с координатами, кастомными именами и базой ID владельцев (`_owningUserProfileId`).
-  * `Whois <SteamID | Name>` — мгновенное подробное досье игрока (работает как для онлайн, так и для оффлайн игроков): ник, SteamID, Fame, кошелёк/банк/золото, PvP K/D, убийства зомби/хедшоты, время в игре, отряд и привязанный транспорт.
-  * `ListSquads` — единый быстрый запрос списка всех отрядов и их участников.
-  * `ListPlayers` — нативное перечисление онлайн игроков без задержек тика.
-  * `ListFlags` — список установленных флагов баз с координатами и владельцами.
-* **Безопасные спавны с координатами**:
-  * Свободное размещение спавнов (`SpawnInventoryFullOf`, `SpawnVehicle`, `SpawnItem`, `SpawnBrenner`, `SpawnRazor` и др.) по заданным координатам `{X=... Y=... Z=...}` или около указанного онлайн-игрока.
-  * `SpawnInventoryFullOf <Container> <Count> <Item>` — корректно заполняет контейнеры предметами.
-* **Управление военной техникой (Mechs / Sentries)**:
-  * `ListSentries` — вывод всех живых роботов-мехов с их координатами.
-  * `DestroySentriesWithinRadius <radius> <x> <y> <z>` — очистка мехов в указанном радиусе.
-  * `SuppressSentryRespawn <on|off>` — глобальное управление спавном мехов.
-* **Устранение софтлоков квестов (Quest Recovery Toolkit)**:
-  * `FindQuestLockouts` — поиск игроков, заблокированных проблемными квестами.
-  * `DeleteActiveQuestsForUser <SteamID>` / `RunQuestUnstick` — безопасная очистка проблемных квестов на уровне WAL SQLite без остановки сервера.
-* **Полная портативность**:
-  * Мод не содержит жестко зашитых путей. `SCUM.db` и `config.ini` обнаруживаются динамически.
+Выделенные серверы SCUM предоставляют администрирование через `AdminCommands` Unreal,
+которые доступны только из консоли сервера или игрового чата. Этот плагин добавляет
+стандартный слушатель Source RCON, чтобы внешние инструменты (панели управления, боты,
+CI-тесты) могли запрашивать и изменять состояние сервера без игрового клиента, при этом
+все вызовы Unreal выполняются в игровом потоке (`GameThread`), а все обращения к SQLite —
+в отдельном рабочем потоке.
 
----
+## Возможности
 
-## 🚀 Быстрая установка (Installation)
+- TCP-сервер Source RCON с аутентификацией, блокировкой по IP при подборе пароля,
+  белым списком IP, лимитами подключений и ограничением частоты команд на соединение.
+- Исходящий **обратный RCON-туннель** (`[uplink]`, аутентификация HMAC-SHA256) для
+  игровых хостингов, где входящие пользовательские TCP-порты закрыты файрволом/NAT.
+- Два контура исполнения: неблокирующий быстрый путь (`FastPath`) для чистого чтения и
+  ограниченный планировщик игрового потока (`GameThread`) для операций с объектами Unreal.
+- Репозитории игроков, отрядов, экономики, транспорта, квестов и баз поверх SQLite в
+  отдельном рабочем потоке (с автопоиском `-savedir` / `-userdir` и ручным переопределением
+  через `[db] path`).
+- Структурированный вывод JSON (`json`), пагинация ответов (`paging_enabled`, `SetPaging`,
+  `offset=/limit=/page=/per_page=`), режимы `dryrun`/`plan`, ключи идемпотентности
+  (`key=`) и пакетное выполнение (`batch`).
+- Структурированный журнал аудита JSONL (`request_id`, `verb`, `lane`, `outcome`, `latency`)
+  с ротацией и учётом отброшенных записей.
+- Операционная телеметрия через `RconStats` и `ServerHealth`, поток живых событий
+  (`PollEvents`), отражённая схема команд (`CommandSchema`, `ApiVersion`) и сведения
+  о сборке в логах запуска.
+- Справочник команд описан в [COMMANDS.md](COMMANDS.md), таблицы политик — в
+  [include/scum_rcon/dispatch/command_policy.hpp](include/scum_rcon/dispatch/command_policy.hpp).
 
-1. Скачайте архив **`SCUM-RCON-Win64.zip`** из раздела [Releases](https://github.com/AMURKA-PVE-SCUM/scum-rcon/releases) или возьмите файлы из папки `Win64/`.
-2. Распакуйте содержимое в каталог `Binaries\Win64` вашего сервера:
-   ```text
-   <Папка_Сервера>\SCUM\Binaries\Win64\
-   ```
-   Структура файлов должна выглядеть следующим образом:
-   ```text
-   SCUM\Binaries\Win64\
-   ├── dwmapi.dll                  (загрузчик UE4SS)
-   ├── SCUMServer.exe
-   └── ue4ss\
-       ├── UE4SS.dll
-       ├── UE4SS-settings.ini
-       └── Mods\
-           ├── mods.txt
-           └── scum_rcon\
-               ├── dlls\
-               │   └── main.dll    (мод SCUM-RCON)
-               ├── config.ini      (ФАЙЛ НАСТРОЙКИ)
-               └── enabled.txt
-   ```
-3. Откройте `ue4ss\Mods\scum_rcon\config.ini` в текстовом редакторе и задайте надёжный пароль:
-   ```ini
-   [rcon]
-   bind_address = 0.0.0.0
-   port         = 28015
-   password     = ВашНадежныйПароль
-   ```
-   > ⚠️ **Важно:** Сервер RCON **не запустится**, пока в параметре `password` остаётся значение по умолчанию `CHANGE_ME_BEFORE_USE`.
-4. Запустите сервер `SCUMServer.exe`.
-5. Проверьте лог `ue4ss\UE4SS.log`. В нём должна появиться строка:
-   ```text
-   [SCUM-RCON] SCUM-RCON ready - listening on 0.0.0.0:28015
-   ```
+## Архитектура вкратце
 
----
+```
+ RCON-клиент ──TCP──▶ RconServer reactor (WSAPoll)
+                          │  разбор / авторизация / лимиты
+                          ├── FastPath ───▶ CommandDispatcher (только чтение, вне GameThread)
+                          └── GameLane ───▶ GameThreadScheduler ──▶ Unreal AdminCommands
+                                                    │
+                                      SQLite worker ┴──▶ SCUM.db
+```
 
-## ⚙️ Конфигурация (`config.ini`)
+Полная модель компонентов, владение потоками и стратегия обработки ошибок: [ARCHITECTURE.md](ARCHITECTURE.md).
+Модель безопасности и границы доверия: [SECURITY.md](SECURITY.md).
+
+## Требования
+
+| Компонент | Версия |
+|---|---|
+| Выделенный сервер SCUM | Steam build `26864403` |
+| Загрузчик UE4SS | 4.0.0 |
+| Windows | 10/11 или Server 2019+ x64 |
+| Инструментарий сборки | MSVC 19.4x (VS 2022/2026 Build Tools), CMake ≥ 3.22 |
+| Среда выполнения | Статический MSVC runtime (`/MT`), установка Redistributable не требуется |
+
+## Сборка
+
+```powershell
+# Основной путь (CMake + CTest)
+cmake --preset windows-x64-release -DUE4SS_IMPORT_LIB=C:\SCUM\ue4ss\UE4SS.dll
+cmake --build --preset windows-x64-release
+ctest --preset windows-x64-release --output-on-failure
+
+# Запасной путь без CMake (прямой вызов MSVC, те же исходники)
+.\build.ps1 -Ue4ssDll C:\SCUM\ue4ss\UE4SS.dll -Configuration Release
+```
+
+Плагин линкуется с библиотекой импорта, сгенерированной из точной версии `UE4SS.dll`,
+поэтому случайное обновление загрузчика не приведёт к скрытому несоответствию ABI.
+Итоговый файл `main.dll` появляется в `build\`.
+
+Запуск юнит-тестов:
+
+```powershell
+ctest --preset windows-x64-release --output-on-failure
+# или напрямую:
+.\build\cmake\Release\scum_rcon_unit_tests.exe
+```
+
+## Установка
+
+1. Остановите сервер. Сделайте резервную копию `main.dll`, `config.ini` и текущего сохранения.
+2. Скопируйте `main.dll` в `<ПапкаМода>\dlls\` (обычно
+   `SCUM\Binaries\Win64\ue4ss\Mods\SCUM_RCON\dlls\`; имя папки может быть любым — плагин
+   ищет `config.ini` относительно расположения DLL).
+3. Убедитесь, что `enabled.txt` и `config.ini` находятся рядом с папкой `dlls\`.
+4. Задайте надёжный пароль в `[rcon] password`, затем запустите сервер.
+5. Проверьте работу командами `ServerHealth`, `ListCommands`, `ListPlayers`, `RconStats`,
+   `PollEvents 0 json`.
+
+Пошаговые инструкции по эксплуатации, разбор инцидентов и откат: [docs/runbook.md](docs/runbook.md).
+Справочник конфигурации: [docs/configuration.md](docs/configuration.md).
+
+## Конфигурация
 
 ```ini
 [rcon]
-; IP-адрес для прослушивания (0.0.0.0 — все интерфейсы)
-bind_address    = 0.0.0.0
-
-; Порт RCON сервера (по умолчанию: 28015)
-port            = 28015
-
-; Пароль для подключения (ОБЯЗАТЕЛЬНО СМЕНИТЬ)
-password        = YourStrongPasswordHere
-
-; Логирование попыток подключения
-auth_log        = true
-
-[quests]
-; Список проблемных квестов через запятую
-blocked         = 
-
-; Автоматическая очистка заблокированных квестов при старте сервера
-auto_unstick             = false
-auto_unstick_dry_run     = false
-auto_unstick_max_delete  = 100
+enabled = true
+bind_address = 127.0.0.1
+port = 27020
+password = <надёжный общий секрет>
+allowed_ips = 127.0.0.1
+command_rate_per_sec = 50
+command_burst = 100
+paging_enabled = true
 
 [logging]
-verbose = false
+level = info
 ```
 
----
+Конфигурация проверяется перед применением: пароль по умолчанию, некорректный IPv4-адрес
+привязки или ошибка в белом списке прерывают запуск плагина вместо тихой деградации.
+Протокол Source RCON не шифруется — привязывайте порт к `127.0.0.1` или частной сети
+(см. [SECURITY.md](SECURITY.md)).
 
-## 💻 Примеры подключения
+## Наблюдаемость
 
-### 1. Консольный клиент `mcrcon`
-```bash
-mcrcon -H 127.0.0.1 -P 28015 -p YourStrongPasswordHere -t
+- При старте пишется строка `SCUM-RCON <версия>+<коммит> <конфигурация> (MSVC …, <дата>)`.
+- `RconStats` показывает аптайм, подключения, статистику авторизаций, счётчики контуров,
+  глубину очереди, p95/максимальную задержку и число отброшенных записей аудита.
+- `rcon-audit.jsonl` фиксирует `ts_ms`, `peer`, `verb`, `lane`, `us`, `request_id`,
+  `outcome`, `ok`. Подробности: [docs/observability.md](docs/observability.md).
+
+## Структура репозитория
+
 ```
-После подключения можно вводить команды:
-```text
-> ListPlayers
-> ListSpawnedVehicles
-> Whois Survivor
-```
-
-### 2. Node.js (для ботов Discord / Telegram / Веб-панелей)
-```javascript
-const { Rcon } = require('rcon-client'); // npm install rcon-client
-
-async function main() {
-  const rcon = await Rcon.connect({
-    host: '127.0.0.1',
-    port: 28015,
-    password: 'YourStrongPasswordHere'
-  });
-
-  // Получить досье игрока
-  const dossier = await rcon.send('Whois 76561198000000001');
-  console.log(dossier);
-
-  // Список техники с владельцами
-  const vehicles = await rcon.send('ListSpawnedVehicles');
-  console.log(vehicles);
-
-  await rcon.end();
-}
-
-main().catch(console.error);
+include/scum_rcon/    публичные заголовки, по папке на каждый ограниченный контекст
+src/                  реализация, зеркально повторяющая include/scum_rcon
+tests/                фреймворк, юнит-тесты, интеграционный набор, заглушки UE4SS
+docs/                 архитектурные решения (ADR), runbook, модель угроз, процесс релиза
+scripts/              вспомогательные скрипты сборки, релиза и проверки цепочки поставок
+resources/            шаблон ресурса версии Windows
 ```
 
-### 3. Python
-```python
-import socket
-import struct
+## Участие в разработке
 
-# Стандартный клиент Valve Source RCON протокола
-# Отправляет команды и принимает составные ответы (multi-packet)
-```
+Используйте Conventional Commits, обязательные тесты при изменении поведения и ноль
+новых предупреждений при `/W4`. Подробнее: [CONTRIBUTING.md](CONTRIBUTING.md) и
+[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
 
----
+## Безопасность
 
-## 📋 Основные команды (Command Reference)
+Сообщайте об уязвимостях конфиденциально, как описано в [SECURITY.md](SECURITY.md).
+Не открывайте публичный issue для эксплуатируемых проблем.
 
-| Команда | Описание |
-| `UpgradeBase <Player \| SteamID> [Delay]` | Полный асинхронный апгрейд базы игрока до максимального уровня (бетон) с защитой от фризов. |
-| `UpgradeBaseRadius <Radius> [Player] [Delay]` | Полный апгрейд всех модульных элементов базы в радиусе вокруг игрока. |
-| `UpgradeBaseStatus` | Текущий статус процесса улучшения базы (прогресс, процент, оставшееся время). |
-| `UpgradeBaseStop` / `CancelUpgradeBase` | Безопасная отмена текущего процесса апгрейда построек. |
-| `ListPlayers` | Список активных игроков онлайн (SteamID, имена, пинг). |
-| `BringVehicle <VehicleId> [Player]` | Безопасная доставка транспорта к игроку (для загруженных авто — без движения игрока, для спящих — через асинхронный стриминг) с обновлением `SCUM.db`. |
-| `ListSpawnedVehicles` | Список всех машин на карте: ID, тип, кастомное имя, координаты, владелец `Name (db id X)`. |
-| `Whois <SteamID \| Name>` | Полное досье игрока (Fame, деньги, банк, золото, K/D, убийства зомби, время, отряд, транспорт). |
-| `ListSquads` | Список всех зарегистрированных отрядов с их очками и участниками. |
-| `ListFlags` | Список установленных баз и флагов с координатами и ID владельцев. |
-| `SpawnInventoryFullOf <Box> <Count> <Item> Location "<Coords>"` | Спавн ящика/контейнера, заполненного указанными предметами. |
-| `Unstuck <SteamID>` | Безопасный вертикальный подъём застрявшего игрока на +2 метра. |
-| `ListSentries` | Список всех активных роботов-мехов с координатами. |
-| `DestroySentriesWithinRadius <radius> <x> <y> <z>` | Уничтожение мехов в радиусе с авто-подавлением респавна. |
-| `SuppressSentryRespawn <on\|off>` | Включение/выключение спавна мехов на сервере. |
-| `FindQuestLockouts` | Поиск игроков с зависшими квестами из списка `blocked`. |
-| `RunQuestUnstick` | Безопасная очистка зависших квестов в базе данных. |
-| `DeleteActiveQuestsForUser <SteamID>` | Точечное удаление активных зависших квестов игрока. |
+## Лицензия
 
-Подробное руководство по всем командам доступно в файле [COMMANDS.md](COMMANDS.md).
-
----
-
-## 📦 Что нового в версиях (Changelog)
-
-### v1.1.4-dev (DEV / ТЕСТОВАЯ ВЕРСИЯ)
-* **Асинхронная система улучшения баз (Base Upgrade System)**:
-  * Внедрены команды `UpgradeBase`, `UpgradeBaseRadius`, `UpgradeBaseStatus`, `UpgradeBaseStop` / `CancelUpgradeBase`.
-  * Автоматическое распознавание тиров элементов (`Twig` -> `Wood` -> `Metal` -> `Brick` -> `Concrete`).
-  * Поэлементная обработка с настраиваемой задержкой (`delay_ms`, по умолчанию 300мс) для гарантированного исключения фризов сервера и сбоев репликации.
-* **Расширенный Quest Recovery Toolkit**:
-  * Добавлена команда `DeleteActiveQuestsForUser <SteamID>` для мгновенной точечной разблокировки зависшего персонажа без очистки всех квестов базы.
-* **Оптимизация сетевых очередей и диспетчера**:
-  * Дополнительная стабилизация строковых буферов команд и безопасная обработка параметров при множественных одновременных RCON-запросах.
-
-### v1.1.3 (BETA)
-> ⚠️ **Внимание: тестовая бета-сборка! Возможны падения сервера и непредвиденное поведение при специфических сценариях. Тестируйте с осторожностью.**
-* **Экспериментальное устранение сбоя FMallocBinned2 (Heap Corruption Fix)**:
-  * Реализован RAII-класс `ScopedParams` для корректной аллокации и безопасного уничтожения строк `FString` через деструктор перед освобождением буфера параметров в `dispatch_chat_pipeline`, `dispatch_sendchat`, `controller_steam_id` и др.
-  * Устранены глобальные буферы и несоответствие аллокаторов CRT/UE4SS vs движок Unreal Engine при вызовах `ProcessEvent`.
-  * Добавлена проверка валидности свойства `Player` (`UNetConnection`) у контроллеров: предотвращены вылеты сервера при обращении к контроллерам игроков, покидающих сервер.
-
-### v1.1.2
-* **Полная SEH-защита движка (Crash Immunity)**:
-  * Все точки вызова `ProcessEvent` (`dispatch_chat_pipeline`, `call_ufunction`, `SendChat`, `BringVehicle`) обёрнуты в низкоуровневые SEH-блоки (`__try / __except`).
-  * Предотвращены падения сервера при массовом/быстром спавне предметов и оружия (`SpawnItem Weapon_MP5 1`), поврежденных слотах инвентаря или сбоях `memcpy` в родном коде SCUM.
-  * При возникновении исключения в движке SCUM мод корректно перехватывает сбой, очищает буферы и возвращает понятную ошибку в RCON, сохраняя работу сервера.
-
-### v1.1.1
-* **Стабилизация `ListPlayers`**:
-  * Добавлена валидация 17-значного SteamID и синхронизация имён из `SCUM.db` во избежание «скачущего» списка игроков.
-  * Устранена проблема концевых нуль-терминаторов (`\0`) в RCON-ответах.
-
-### v1.1.0
-  * **Двухрежимный алгоритм доставки**:
-    * **Live (в памяти)**: мгновенная прямая телепортация авто к игроку на 6.5м вперёд. Игрок остаётся на месте, **0 перемещений**.
-    * **Dormant (спящее)**: запуск неблокирующего асинхронного стейт-машина на игровом потоке (`GameThread`) — кратковременная прогрузка сектора, авто-захват появившегося актора в памяти, перенос к исходной точке игрока и синхронизация в `SCUM.db`.
-  * **Коррекция высоты**: транспорт теперь появляется прямо на уровне земли перед персонажем (без зависания в воздухе).
-  * **Точная фильтрация акторов**: многоуровневый поиск через сверку именованных свойств `EntityId`/`VehicleId` и координат в базе `SCUM.db`.
-* **Асинхронный пайплайн команд (`dispatch_command_async`)**:
-  * RCON команды, требующие нескольких кадров движка (стриминг, левел-лоадинг), выполняются полностью асинхронно без фриза сервера.
-* **Обновлены готовые сборки**:
-  * Обновлён `main.dll` и готовый архив `SCUM-RCON-Win64.zip`.
-
----
-
-## 🔒 Безопасность
-
-* Никогда не используйте пароль по умолчанию.
-* Если RCON порт открыт наружу, защитите его с помощью брандмауэра (Firewall whitelist) или используйте VPN/SSH-туннель.
-* Мод оптимизирован: тяжелые запросы (Whois, списки техники, отряды) читаются напрямую из `SCUM.db` в безопасном WAL-режиме, не блокируя игровой поток (Game Thread Tick).
-
----
-
-## 📄 Лицензия
-
-* Фреймворк UE4SS распространяется под лицензией MIT.
-* SCUM является зарегистрированной торговой маркой Gamepires.
+MIT — см. [LICENSE](LICENSE).
