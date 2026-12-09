@@ -146,7 +146,6 @@ level = info
 | [HOSTING_GUIDE.md](HOSTING_GUIDE.md) | Инструкция для игровых хостингов (`xlgames`, `gghost`, `G-Portal` и др.) |
 | [docs/api-reference.md](docs/api-reference.md) | Контракт API, JSON-формат ответов, коды ошибок, идемпотентность |
 | [docs/runbook.md](docs/runbook.md) | Эксплуатация, диагностика по `UE4SS.log`, инциденты и откат |
-| [ARCHITECTURE.md](ARCHITECTURE.md) | Архитектура, потоки, жизненный цикл и слои |
 | [SECURITY.md](SECURITY.md) | Модель угроз и чек-лист безопасности |
 | [CHANGELOG.md](CHANGELOG.md) | История изменений |
 
