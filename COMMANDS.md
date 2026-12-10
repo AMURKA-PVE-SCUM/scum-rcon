@@ -188,11 +188,12 @@
 
 ### `SpawnVehicle` · `GameThread`
 Спавнит транспорт рядом с игроком или по координатам `Location` и возвращает ID созданного транспорта (`vehicle_id=<id>`).
-- **Синтаксис:** `SpawnVehicle <VehicleId> <SteamID64 | Location X Y Z>`
+- **Синтаксис:** `SpawnVehicle <VehicleId> [Count] <SteamID64 | Location X Y Z | X=... Y=... Z=...>`
 - **Примеры:**
   - `SpawnVehicle BPC_Laika 76561198016591498`
-  - `SpawnVehicle BPC_Kinglet_Duster Location 100 200 300`
-  - `SpawnVehicle BPC_Laika Location "100 200 300"`
+  - `SpawnVehicle BPC_Rager Location 432830.844 120837.445 11555.470`
+  - `SpawnVehicle BPC_Laika X=432830.844 Y=120837.445 Z=11555.470`
+  - `SpawnVehicle BPC_Laika Location "432830.844 120837.445 11555.470"`
 
 ### `TeleportToVehicle` · `GameThread`
 Телепортирует игрока к указанному транспорту.

@@ -66,7 +66,7 @@
 ## Установка
 
 1. **Остановите сервер SCUM** и сделайте резервную копию текущего `config.ini` и сохранения `SCUM.db`.
-2. **Скачайте архив** [`SCUM-RCON-2.0.1-Win64.zip`](https://github.com/AMURKA-PVE-SCUM/scum-rcon/releases/latest) из раздела **Releases** (исходный код для установки не нужен).
+2. **Скачайте архив** [`SCUM-RCON-2.0.2-Win64.zip`](https://github.com/AMURKA-PVE-SCUM/scum-rcon/releases/latest) из раздела **Releases** (исходный код для установки не нужен).
 3. **Распакуйте содержимое** в каталог сервера, чтобы получилась структура:
    ```text
    SCUM\Binaries\Win64\ue4ss\Mods\SCUM_RCON\
