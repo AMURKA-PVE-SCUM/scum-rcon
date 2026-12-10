@@ -186,12 +186,13 @@
 - **Синтаксис:** `BringVehicle <VehicleId> [PlayerName | SteamID64]`
 - Если онлайн несколько игроков, укажите цель. При неоднозначном имени используйте SteamID64.
 
-### `SpawnVehicle` · `GameThread` (`ChatPipeline`)
-Спавнит транспорт рядом с игроком или по координатам.
-- **Синтаксис:** `SpawnVehicle <VehicleId> <SteamID64>`
+### `SpawnVehicle` · `GameThread`
+Спавнит транспорт рядом с игроком или по координатам `Location` и возвращает ID созданного транспорта (`vehicle_id=<id>`).
+- **Синтаксис:** `SpawnVehicle <VehicleId> <SteamID64 | Location X Y Z>`
 - **Примеры:**
   - `SpawnVehicle BPC_Laika 76561198016591498`
-  - `SpawnVehicle BPC_Kinglet_Duster 76561198016591498`
+  - `SpawnVehicle BPC_Kinglet_Duster Location 100 200 300`
+  - `SpawnVehicle BPC_Laika Location "100 200 300"`
 
 ### `TeleportToVehicle` · `GameThread`
 Телепортирует игрока к указанному транспорту.
@@ -216,16 +217,19 @@
 При передаче `SteamID64` в конце команда выполняется в серверном контексте, а ID остаётся в аргументах команды. Так она не зависит от игровых прав целевого игрока. Для команд, размещающих объект у игрока, цель должна быть онлайн.
 
 ### Спавн
-Для команд с аргументом `Count` действует предел 1–100 на один вызов.
-- `SpawnItem <ItemId> [Count] <SteamID64>` — выдать предмет (пример: `SpawnItem Apple 5 76561198016591498`)
-- `SpawnInventoryFullOf <Container> <Count> <Item> [SteamID64]` — заспавнить контейнер с предметами
-- `SpawnZombie <Asset> [Count] [SteamID64]` — заспавнить зомби
-- `SpawnAnimal <Asset> [Count] [SteamID64]` — заспавнить животное
-- `SpawnArmedNPC <Asset> [Count] [SteamID64]` — заспавнить вооружённого NPC
-- `SpawnRandomZombie [Count] [SteamID64]` — случайные зомби
-- `SpawnRandomAnimal [Count] [SteamID64]` — случайные животные
-- `SpawnBrenner [SteamID64]` — огнемётчик Brenner
-- `SpawnRazor [SteamID64]` — мутант Razor
+Для команд с аргументом `Count` действует предел 1–100 на один вызов. **Все** команды `Spawn*` поддерживают либо `<SteamID64>` целевого игрока, либо координаты `Location <X> <Y> <Z>` (или `Location "<X> <Y> <Z>"`). Для спавна по `Location` в командах предметов, инвентаря и существ требуется `[synth] pc = true` в `config.ini` (для `SpawnVehicle` достаточно любого онлайн-игрока или `[synth] pc = true`).
+- `SpawnItem <ItemId> [Count] <SteamID64 | Location X Y Z>` — выдать предмет (пример: `SpawnItem Apple 5 76561198016591498` или `SpawnItem Apple 5 Location 100 200 300`)
+- `SpawnItem2 <ItemId> [SteamID64 | Location X Y Z>` — выдать предмет (альтернативная команда)
+- `SpawnItems <ItemId1> ... [SteamID64 | Location X Y Z>` — выдать набор предметов
+- `SpawnAllItems [SteamID64 | Location X Y Z]` — заспавнить все предметы
+- `SpawnInventoryFullOf <Container> <Count> <Item> [SteamID64 | Location X Y Z]` — заспавнить контейнер с предметами
+- `SpawnZombie <Asset> [Count] [SteamID64 | Location X Y Z]` — заспавнить зомби
+- `SpawnAnimal <Asset> [Count] [SteamID64 | Location X Y Z]` — заспавнить животное
+- `SpawnArmedNPC <Asset> [Count] [SteamID64 | Location X Y Z]` — заспавнить вооружённого NPC
+- `SpawnRandomZombie [Count] [SteamID64 | Location X Y Z]` — случайные зомби
+- `SpawnRandomAnimal [Count] [SteamID64 | Location X Y Z]` — случайные животные
+- `SpawnBrenner [SteamID64 | Location X Y Z]` — огнемётчик Brenner
+- `SpawnRazor [SteamID64 | Location X Y Z]` — мутант Razor
 
 ### Очистка в радиусе
 - `DestroyAllItemsWithinRadius <Item> <Radius_m> [SteamID64]` — **важно:** первым аргументом идёт ID предмета (пример: `DestroyAllItemsWithinRadius Apple 50 76561198016591498`)
