@@ -1,3 +1,5 @@
+🌐 **Язык / Language:** **Русский** · [English](docs/en/COMMANDS.md)
+
 # 📖 Справочник команд SCUM-RCON (актуально для C++23 / UE4SS 4.0.0)
 
 Актуальная документация по всем административным, сервисным и игровым командам, проверенным на живом сервере **SCUM-RCON v2.0.0** (`412` уникальных команд в `ListCommands`, `462` записи в `verb_map`: `222` native + `240` blueprint).
@@ -154,11 +156,13 @@
 > - Поддерживается работа по `BaseID`, даже если владелец базы оффлайн (при наличии хотя бы 1 онлайн-игрока в мире).
 > - Для радиуса свыше 3000 см (30 м) укажите конкретного игрока или базу через `UpgradeBase <PlayerName|SteamID|BaseID> step 120 <radius_m>`. Нативная команда возвращает ошибку для такого радиуса.
 
-### `UpgradeBase` · `FastPath` (постановка задачи) + фоновый `Tick`
+### `UpgradeBase` · `FastPath` + `GameThread (live)`
+Поштучная live-замена модульных элементов базы до точного целевого тира (`concrete`, `brick`, `metal`, `wood`) или строго на `+1` уровень (`step` / `+1` / `next`) без перескока в бетон, без потери элементов/мебели и без рестарта сервера.
 - **Синтаксис:** `UpgradeBase <PlayerName|SteamID|BaseID> [tier=concrete|brick|metal|wood|step] [delay_ms=300] [radius_m=0]`
 - **Примеры:**
+  - `UpgradeBase 12 brick`
+  - `UpgradeBase 6 step`
   - `UpgradeBase 76561198016591498 concrete 150 150`
-  - `UpgradeBase 2 concrete 120 150`
 
 ### `UpgradeBaseStatus` · `FastPath`
 Показывает прогресс активного апгрейда (проход, элементы, операции, ETA).

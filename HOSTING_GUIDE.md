@@ -1,3 +1,5 @@
+🌐 **Язык / Language:** **Русский** · [English](docs/en/HOSTING_GUIDE.md)
+
 # Подключение SCUM на игровых хостингах (xlgames, gghost, G-Portal, PingPerfect)
 
 На игровых хостингах (**xlgames**, **gghost**, **G-Portal**, **PingPerfect**, **GTXGaming** и др.) у администратора обычно есть только **FTP/SFTP и веб-панель хостинга**, без доступа к Windows/Linux-оболочке, RDP и `steamcmd`.
