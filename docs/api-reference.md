@@ -1,11 +1,10 @@
-🌐 **Язык / Language:** **Русский** · [English](en/api-reference.md)
+🌐 **Язык / Language:** **Русский** · [English](en/api-reference.md) | [← Главная (README)](../README.md)
 
 # Справочник API
 
 Этот документ описывает контракт между RCON-сервером и автоматизированными клиентами.
 Он охватывает возможности API-слоя (`src/api`, `src/schema`, `src/dispatch/command_validator.cpp`,
-`pagination.cpp`, `idempotency.cpp`). Бинарный протокол Source RCON не изменился и описан в
-[docs/adr/0002-source-rcon-protocol.md](adr/0002-source-rcon-protocol.md).
+`pagination.cpp`, `idempotency.cpp`), сохраняя полную совместимость с бинарным протоколом Valve Source RCON.
 
 Все расширения полностью обратно совместимы: обычный клиент, отправляющий `Command <args>`
 и читающий текст, продолжает работать без изменений. Новые переключатели включаются по запросу.

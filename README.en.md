@@ -27,6 +27,9 @@ Built with server tick stability in mind:
 - `SCUM.db` (SQLite) queries run on a dedicated background worker thread;
 - world mutations execute through a time-budgeted `GameThreadScheduler`.
 
+> [!TIP]
+> **New in v2.0.3:** exact live base upgrades (`UpgradeBase`) to a target tier or step-by-step (`step`) with zero tier overshooting and zero lost elements/furniture, improved `[uplink]` tunnel stability, fix for the `purchased_entitlement_tag` SQLite error in `SCUM.log`, and full English documentation (`RU / EN`).
+
 ---
 
 ## Features

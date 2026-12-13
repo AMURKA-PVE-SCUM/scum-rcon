@@ -1,4 +1,4 @@
-🌐 **Language / Язык:** [Русский](../../HOSTING_GUIDE.md) · **English**
+🌐 **Language / Язык:** [Русский](../../HOSTING_GUIDE.md) · **English** | [← Home (README)](../../README.en.md)
 
 # Deploying SCUM-RCON on Game Hosting (xlgames, gghost, G-Portal, PingPerfect)
 

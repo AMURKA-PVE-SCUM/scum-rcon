@@ -1,4 +1,4 @@
-🌐 **Language / Язык:** [Русский](../../SECURITY.md) · **English**
+🌐 **Language / Язык:** [Русский](../../SECURITY.md) · **English** | [← Home (README)](../../README.en.md)
 
 # Security Policy
 

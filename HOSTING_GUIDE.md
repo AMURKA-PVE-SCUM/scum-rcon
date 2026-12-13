@@ -1,4 +1,4 @@
-🌐 **Язык / Language:** **Русский** · [English](docs/en/HOSTING_GUIDE.md)
+🌐 **Язык / Language:** **Русский** · [English](docs/en/HOSTING_GUIDE.md) | [← Главная (README)](README.md)
 
 # Подключение SCUM на игровых хостингах (xlgames, gghost, G-Portal, PingPerfect)
 

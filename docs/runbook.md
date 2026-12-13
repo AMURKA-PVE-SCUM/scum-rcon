@@ -1,4 +1,4 @@
-🌐 **Язык / Language:** **Русский** · [English](en/runbook.md)
+🌐 **Язык / Language:** **Русский** · [English](en/runbook.md) | [← Главная (README)](../README.md)
 
 # Руководство по эксплуатации (Runbook)
 

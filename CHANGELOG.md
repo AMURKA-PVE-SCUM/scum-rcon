@@ -1,4 +1,4 @@
-🌐 **Язык / Language:** **Русский** · [English](docs/en/CHANGELOG.md)
+🌐 **Язык / Language:** **Русский** · [English](docs/en/CHANGELOG.md) | [← Главная (README)](README.md)
 
 # История изменений
 

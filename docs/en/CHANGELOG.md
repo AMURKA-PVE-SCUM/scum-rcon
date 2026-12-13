@@ -1,4 +1,4 @@
-🌐 **Language / Язык:** [Русский](../../CHANGELOG.md) · **English**
+🌐 **Language / Язык:** [Русский](../../CHANGELOG.md) · **English** | [← Home (README)](../../README.en.md)
 
 # Changelog
 

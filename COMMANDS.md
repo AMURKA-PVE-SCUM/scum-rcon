@@ -1,4 +1,4 @@
-🌐 **Язык / Language:** **Русский** · [English](docs/en/COMMANDS.md)
+🌐 **Язык / Language:** **Русский** · [English](docs/en/COMMANDS.md) | [← Главная (README)](README.md)
 
 # 📖 Справочник команд SCUM-RCON (актуально для C++23 / UE4SS 4.0.0)
 

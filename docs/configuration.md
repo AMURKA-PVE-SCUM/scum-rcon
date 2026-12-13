@@ -1,4 +1,4 @@
-🌐 **Язык / Language:** **Русский** · [English](en/configuration.md)
+🌐 **Язык / Language:** **Русский** · [English](en/configuration.md) | [← Главная (README)](../README.md)
 
 # Справочник конфигурации (`config.ini`)
 
